@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Smart Qarza</title>
+<meta name="claude:search" content="A mobile loan ledger (udhaar khata) to record customers, loans and repayments, with a dashboard, reminders, reports, receipts and backups.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14261f;--mute:#5d7068;--line:#d5dfda;--main:#0f6b4f;--on:#fff;--bad:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1613;--card:#17221e;--ink:#e6efeb;--mute:#93a8a0;--line:#2b3a34;--main:#4cc29a;--on:#06231a;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1613;--card:#17221e;--ink:#e6efeb;--mute:#93a8a0;--line:#2b3a34;--main:#4cc29a;--on:#06231a;--bad:#ff8a80;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{font-size:1.4rem}h2{font-size:1.05rem;margin:20px 0 8px}
+nav{display:flex;gap:6px}nav button{flex:1}
+button,input,select{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
+input,select{width:100%;margin-bottom:8px}button{cursor:pointer}button.p,nav .on{background:var(--main);color:var(--on);border-color:var(--main)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.big{font-size:2rem;font-weight:700;color:var(--main)}small{color:var(--mute);display:block}.bad{color:var(--bad)}
+.act{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#msg{color:var(--bad)}
+body{padding-bottom:80px}
+header{display:flex;align-items:center;gap:10px;border-top:8px solid #f57c00;border-radius:16px;padding:10px 0}header .logo{font-size:2.4rem;border:3px solid #f57c00;border-radius:50%;width:62px;height:62px;display:grid;place-items:center}
+header h1{margin:0;color:var(--main);line-height:1.1;flex:1}header h1 i{font-style:normal;color:#f57c00}header h1 small{color:var(--ink);font-size:.9rem}header button{position:relative}
+#n{position:absolute;top:-6px;right:-6px;background:#c62828;color:#fff;border-radius:9px;font-size:.7rem;padding:0 6px}#n:empty{display:none}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:3px solid #f57c00;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button,nav .on{border:0;background:none;color:var(--main);font-size:.75rem;padding:4px}nav .on{color:#f57c00;font-weight:700;border-bottom:3px solid #f57c00}nav span,.tiles span{display:block;font-size:1.5rem}
+.g3,.tiles{display:grid;gap:8px;margin-top:10px}.g3{grid-template-columns:repeat(3,1fr)}.tiles{grid-template-columns:repeat(4,1fr)}
+.g3 div{border:1px solid;border-radius:14px;padding:10px 4px;text-align:center;font-size:.8rem;background:var(--card)}.g3 b{display:block;font-size:.95rem}.g3 .o{border-color:#f57c00}.g3 .gr{border-color:var(--main)}.g3 .y{border-color:#c9a227}
+.tiles button{color:#fff;border:0;padding:12px 2px;font-size:.78rem;font-weight:700;background:linear-gradient(#ff8f1f,#e65f00)}.tiles button:nth-child(even){background:linear-gradient(#27951f,#0d6b12)}
+</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f6b4f"><link rel="apple-touch-icon" href="icon-192.png"></head><body><main><header><div class="logo">🤝</div><h1>Smart <i>Qarza</i><small>Management System</small></h1><button data-v="home" aria-label="Alerts">🔔<b id="n"></b></button><button data-v="set" aria-label="Settings">⚙️</button></header><p id="msg" role="status">Loading…</p><div id="app"></div><small>This app counts visits using GoatCounter. Your records are not sent.</small></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'Rs. '+Number(n).toLocaleString('en-PK'),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),today=()=>iso(new Date()),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let C=[],cfg={},col=null,dl=null,view='home',cur=null,open=false,q='',ready=false,signup=false,me='';
+const keep=v=>{try{v?localStorage.setItem('sq_session',v):localStorage.removeItem('sq_session')}catch(e){}},kept=()=>{try{return localStorage.getItem('sq_session')}catch(e){return null}};
+const theme=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('sq_theme',t)}catch(e){}};
+try{const t=localStorage.getItem('sq_theme');if(t)theme(t)}catch(e){}
+const say=t=>$('#msg').textContent=t;
+const paid=l=>l.payments.reduce((a,p)=>a+p.amount,0),left=l=>l.amount-paid(l);
+function due(l){if(!l.due)return'';if(!l.monthly)return l.due;const [y,m,d]=l.due.split('-').map(Number),n=m-1+Math.floor(paid(l)/l.monthly);return iso(new Date(y,n,Math.min(d,new Date(y,n+1,0).getDate())))}
+const loans=()=>C.flatMap(c=>c.loans.map(l=>({c,l}))),pays=()=>loans().flatMap(({c,l})=>l.payments.map(p=>({c,l,p}))).sort((a,b)=>b.p.date.localeCompare(a.p.date)||b.p.id.localeCompare(a.p.id));
+const bal=c=>c.loans.reduce((a,l)=>a+left(l),0),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+let KEY='smartqarza';
+const users=()=>JSON.parse(localStorage.getItem('sq_users')||'{}');
+const store=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
+async function put(id,data){try{const o=store();o[id]=data;localStorage.setItem(KEY,JSON.stringify(o));say('Saved');return true}catch(e){say('Could not save on this device. Open the file in Chrome.');return false}}
+const save=c=>put(c.id,c);
+const hash=async s=>{let h=5381;for(const ch of s)h=(h*33^ch.codePointAt(0))>>>0;return String(h)};
+function go(v,c){view=v;cur=c||cur;say('');draw()}
+const line=(a,b,c,attr='')=>`<div class="row" ${attr}><span>${a}<small>${b}</small></span><b>${c}</b></div>`;
+function draw(){
+ const A=$('#app');if(!ready)return;$('#n').textContent='';
+ if(!open){const up=!Object.keys(users()).length||signup;A.innerHTML=`<div class="box"><h2>${up?'Sign up':'Login'}</h2><form data-f="auth" data-up="${up?1:''}"><input name="user" placeholder="Username" autocomplete="username" required><input name="pin" type="password" minlength="4" placeholder="Password (at least 4)" required><button class="p">${up?'Create account':'Login'}</button></form>${Object.keys(users()).length?`<button data-mode>${up?'I already have an account':'Create new account'}</button>`:''}</div>`;return}
+ let h=`<nav>${[['home','🏠','Home'],['list','👥','Customers'],['calc','🧮','Calculator'],['rep','📊','Reports']].map(([v,i,t])=>`<button data-v="${v}" class="${view==v?'on':''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
+ const L=loans(),P=pays(),soon=iso(new Date(Date.now()+7*864e5));
+ if(view=='home'){
+  const d=L.filter(x=>left(x.l)>0&&x.l.due).sort((a,b)=>due(a.l).localeCompare(due(b.l))),od=d.filter(x=>due(x.l)<today());
+  const T=sum(L,x=>x.l.amount),R=sum(P,x=>x.p.amount);
+  h+=`<div class="box"><b>Welcome back!</b><small>${new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'})}</small></div>
+<div class="g3"><div class="o">💰<br>Total Qarza<b>${rs(T)}</b></div><div class="gr">💵<br>Total Paid<b>${rs(R)}</b></div><div class="y">✅<br>Remaining<b>${rs(T-R)}</b></div></div>
+<div class="tiles">${[['list','➕','Add Customer'],['pick','📄','Add Qarza'],['calc','🧮','Calculator'],['rep','📊','Reports']].map(([v,i,t])=>`<button data-v="${v}"><span>${i}</span>${t}</button>`).join('')}</div>
+<div class="box"><h2>👥 Our Customers (${C.length})</h2>${C.slice(0,3).map(c=>line(esc(c.name),esc(c.phone+' '+(c.city||''))+'<br>Total '+rs(sum(c.loans,l=>l.amount))+', Paid '+rs(sum(c.loans,paid)),'<span class="bad">'+rs(bal(c))+'</span>',`data-c="${c.id}"`)).join('')||'<small>Add your first customer.</small>'}<button data-v="list">View all</button></div>
+<div class="box"><h2>⏰ Upcoming Payments</h2>${d.slice(0,8).map(({c,l})=>line(esc(c.name),(due(l)<today()?'<span class="bad">Overdue</span> ':due(l)<=soon?'Due soon ':'Due ')+due(l),rs(Math.min(l.monthly||left(l),left(l))),`data-c="${c.id}"`)).join('')||'<small>No due dates.</small>'}</div>
+<div class="box"><h2>Recent payments</h2>${P.slice(0,6).map(({c,p})=>line(esc(c.name),p.date,rs(p.amount))).join('')||'<small>No payments yet.</small>'}</div>`}
+ if(view=='pick')h+=`<h2>Choose a customer for the new loan</h2>${found()}<button data-v="list">Add new customer</button>`;
+ if(view=='calc')h+=`<h2>Qarza calculator</h2><div id="calc"><input id="ct" type="number" min="0" placeholder="Total qarza"><input id="cp" type="number" min="0" placeholder="Paid"><input id="cm" type="number" min="0" placeholder="Monthly payment"><div class="box" id="cr">Enter the amounts</div></div>`;
+ if(view=='list')h+=`<h2>Add customer</h2><form data-f="cust"><input name="name" placeholder="Name" required><input name="phone" type="tel" placeholder="Phone"><input name="city" placeholder="City"><button class="p">Add customer</button></form><h2>Customers</h2><input id="q" placeholder="Search name or phone" value="${esc(q)}"><div id="res">${found()}</div>`;
+ const c=C.find(x=>x.id==cur);
+ if(view=='cust'&&c){h+=`<h2>${esc(c.name)}</h2><small>${esc(c.phone)}</small><div class="big">${rs(bal(c))}</div><button data-st>Statement PDF</button>`;
+  h+=c.loans.map(l=>`<div class="box"><b>${esc(l.desc)}</b><small>Taken ${l.date}${left(l)>0&&l.due?', next due '+due(l):''}</small>${line('Total','',rs(l.amount))}${line('Paid','',rs(paid(l)))}${line('Remaining','',rs(left(l)))}${l.monthly?line('Monthly','',rs(l.monthly)):''}${left(l)>0?`<form data-f="pay" data-l="${l.id}"><input name="amount" type="number" min="1" max="${left(l)}" placeholder="Payment amount" required><input name="date" type="date" value="${today()}" max="${today()}" required><button class="p">Record payment</button></form>`:'<p>Fully paid</p>'}${l.payments.map(p=>`<div class="row"><span>${p.date}<small>${rs(p.amount)}</small></span><button data-rc="${p.id}">Receipt</button></div>`).join('')}</div>`).join('');
+  h+=`<h2>New loan</h2><form data-f="loan"><input name="desc" placeholder="Description" required><input name="amount" type="number" min="1" placeholder="Loan amount (Rs.)" required><input name="monthly" type="number" min="0" placeholder="Monthly payment (optional)"><small>First due date</small><input name="due" type="date"><button class="p">Add loan</button></form>`}
+ if(view=='rep'){const t=today(),m=t.slice(0,7);h+=[['Today',P.filter(x=>x.p.date==t),'day'],['This month',P.filter(x=>x.p.date.startsWith(m)),'month']].map(([n,a,k])=>`<div class="box">${line(n+' received','',rs(sum(a,x=>x.p.amount)))}<button data-r="${k}">PDF</button></div>`).join('')+`<div class="box">${line('Outstanding','',rs(sum(C,bal)))}<button data-r="out">PDF</button></div><div class="act"><button data-x>Export all to Excel (CSV)</button></div>`}
+ if(view=='set')h+=`<div class="act"><button data-out>Logout</button></div><h2>Screen color</h2><div class="act"><button data-theme-pick="light">⚪ White</button><button data-theme-pick="dark">⚫ Black</button></div><h2>Change password</h2><form data-f="pin"><input name="pin" type="password" minlength="4" placeholder="New password" required><button class="p">Save password</button></form><h2>Backup</h2><div class="act"><button data-b>Download backup</button></div><small>Restore from a backup file (adds or replaces matching customers)</small><input type="file" id="file" accept=".json">`;
+ A.innerHTML=h;$('#n').textContent=L.filter(x=>left(x.l)>0&&x.l.due&&due(x.l)<=soon).length||''}
+const found=()=>C.filter(c=>(c.name+' '+c.phone).toLowerCase().includes(q.toLowerCase())).map(c=>line(esc(c.name),esc(c.phone),rs(bal(c)),`data-c="${c.id}"`)).join('')||'<small>No customers found.</small>';
+function file(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove()}
+function pdf(title,head,body,name){if(!window.jspdf){say('PDF needs internet. Connect and reopen the app.');return}const d=new jspdf.jsPDF();d.text(title,14,16);d.autoTable({startY:22,head:[head],body});file(name+'.pdf',d.output('blob'))}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-v],[data-c],[data-st],[data-rc],[data-r],[data-x],[data-b],[data-out],[data-mode],[data-theme-pick]');if(!t)return;const d=t.dataset,c=C.find(x=>x.id==cur),P=pays();
+ if(d.themePick)theme(d.themePick);else if('out'in d){keep('');open=false;cur=null;q='';view='home';say('');draw()}else if('mode'in d){signup=!signup;say('');draw()}
+ else if(d.v)go(d.v);else if(d.c)go('cust',d.c);
+ else if('st'in d)pdf('Statement: '+c.name+' - balance '+rs(bal(c)),['Date','Detail','Loan','Paid'],c.loans.flatMap(l=>[[l.date,l.desc,l.amount,''],...l.payments.map(p=>[p.date,'Payment: '+l.desc,'',p.amount])]),'statement');
+ else if(d.rc){const x=P.find(x=>x.p.id==d.rc);pdf('Payment receipt',['Item','Detail'],[['Receipt',x.p.id],['Customer',x.c.name],['Date',x.p.date],['Loan',x.l.desc],['Paid',rs(x.p.amount)],['Remaining now',rs(left(x.l))]],'receipt')}
+ else if(d.r=='out')pdf('Outstanding report '+today(),['Customer','Phone','Balance'],C.filter(c=>bal(c)>0).map(c=>[c.name,c.phone,rs(bal(c))]),'outstanding');
+ else if(d.r){const k=d.r=='day'?today():today().slice(0,7);pdf('Payments '+k,['Date','Customer','Amount'],P.filter(x=>x.p.date.startsWith(k)).map(x=>[x.p.date,x.c.name,rs(x.p.amount)]),'payments-'+k)}
+ else if('x'in d){const f=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';file('qarza.csv','\ufeff'+[['Customer','Phone','Loan','Date','Amount','Paid','Remaining','Next due'],...loans().map(({c,l})=>[c.name,c.phone,l.desc,l.date,l.amount,paid(l),left(l),due(l)])].map(r=>r.map(f).join(',')).join('\n'))}
+ else if('b'in d)file('qarza-backup.json',JSON.stringify(C))});
+document.addEventListener('input',e=>{if(e.target.closest('#calc')){const n=i=>+$(i).value||0,r=Math.max(0,n('#ct')-n('#cp')),m=n('#cm');$('#cr').textContent='Remaining: '+rs(r)+(m?' | Months left: '+Math.ceil(r/m):'')}if(e.target.id=='q'){q=e.target.value;$('#res').innerHTML=found()}});
+document.addEventListener('change',async e=>{if(e.target.id!='file'||!e.target.files[0])return;try{const a=JSON.parse(await e.target.files[0].text());
+ if(!a.every(c=>/^[a-z0-9]+$/.test(c.id)&&c.name&&c.loans.every(l=>+l.amount>0&&l.payments.every(p=>+p.amount>0))))throw 0;
+ for(const c of a){if(!await save(c))return;C=C.filter(x=>x.id!=c.id).concat(c)}draw();say('Backup restored')}catch(x){say('This is not a valid backup file.')}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,k=f.dataset.f,v=Object.fromEntries(new FormData(f));
+ if(k=='auth'){const n=v.user.trim().toLowerCase(),u=users(),h=await hash(v.pin);if(!n)return;
+  if(f.dataset.up){if(Object.hasOwn(u,n)){say('That username is taken.');return}u[n]={h,key:Object.keys(u).length?'smartqarza:'+n:'smartqarza'};localStorage.setItem('sq_users',JSON.stringify(u))}
+  else if(!Object.hasOwn(u,n)||u[n].h!=h){say('Wrong username or password.');return}
+  me=n;KEY=u[n].key;const o=store();cfg={};C=Object.entries(o).filter(([k])=>k!='settings').map(([,x])=>x);keep(n);open=true;signup=false;view='home';say('');draw();return}
+ if(k=='pin'){const u=users();u[me].h=await hash(v.pin);localStorage.setItem('sq_users',JSON.stringify(u));f.reset();say('Password changed');return}
+ const b=f.querySelector('button');b.disabled=true;let c=C.find(x=>x.id==cur),ok;
+ if(k=='cust'){c={id:uid(),name:v.name.trim(),phone:v.phone.trim(),city:v.city.trim(),loans:[]};ok=await save(c);if(ok){if(!C.some(x=>x.id==c.id))C.push(c);go('cust',c.id)}}
+ else{c=JSON.parse(JSON.stringify(c));
+  if(k=='loan')c.loans.push({id:uid(),desc:v.desc,amount:+v.amount,monthly:+v.monthly||0,due:v.due,date:today(),payments:[]});
+  else c.loans.find(l=>l.id==f.dataset.l).payments.push({id:uid(),amount:+v.amount,date:v.date});
+  ok=await save(c);if(ok){C=C.map(x=>x.id==c.id?c:x);draw()}}
+ b.disabled=false});
+try{const o=store();cfg=o.settings||{};C=Object.entries(o).filter(([k])=>k!='settings').map(([,v])=>v);ready=true;say('');const n=kept(),u=users();if(n&&Object.hasOwn(u,n)){me=n;KEY=u[n].key;const d=store();cfg={};C=Object.entries(d).filter(([k])=>k!='settings').map(([,x])=>x);open=true}draw()}catch(e){say('This viewer cannot store data. Open the file in Chrome.')}
+</script><script data-goatcounter="https://smartqarza25.goatcounter.com/count" data-goatcounter-settings='{"allow_local":true,"path":"/smart-qarza"}' async src="https://gc.zgo.at/count.js"></script><script>if('serviceWorker'in navigator&&location.protocol=='https:'){navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.querySelector('header').insertAdjacentHTML('afterend','<small>✅ Ready to use offline</small>')})}</script></body></html>
